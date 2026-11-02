@@ -153,6 +153,12 @@ takes both families."
 		 (get-local-address socket)
 		 (get-local-port socket))))))
 
+;; Bivalent, as zacl-simple-stream is: without this the Gray default for a
+;; stream that is also a character stream is CHARACTER, and a READ-BYTE that
+;; checks the element type (Clasp's does) refuses it as not binary.
+(defmethod stream-element-type ((stream zacl-socket))
+  '(unsigned-byte 8))
+
 (defmethod stream-write-byte :after ((stream zacl-socket) byte)
   (declare (ignore byte))
   (incf (bytes-written stream)))
