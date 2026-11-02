@@ -446,11 +446,15 @@ package name.
 ;;; ECL's own MP, SI and SYS packages are the names Allegro code uses,
 ;;; so on ECL zacl's are ZACL.MP, ZACL.SI and ZACL.SYS (above), and the
 ;;; packages that read Allegro code see them under the Allegro names as
-;;; package-local nicknames: zacl itself here, and every package
+;;; package-local nicknames: zacl itself and USER here, and every package
 ;;; AllegroServe defines through user:defpackage (defpackage-hack.lisp).
-;;; Added after the packages exist, which ECL's defpackage insists on.
+;;; USER because AllegroServe's packages.cl is read there and names
+;;; sys::*user-warned-about-deflate*, which otherwise lands in the
+;;; implementation's own system package.  Added after the packages
+;;; exist, which ECL's defpackage insists on.
 #+ecl
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  (ext:add-package-local-nickname "MP" "ZACL.MP" "ZACL")
-  (ext:add-package-local-nickname "SI" "ZACL.SI" "ZACL")
-  (ext:add-package-local-nickname "SYS" "ZACL.SYS" "ZACL"))
+  (dolist (package '("ZACL" "USER"))
+    (ext:add-package-local-nickname "MP" "ZACL.MP" package)
+    (ext:add-package-local-nickname "SI" "ZACL.SI" package)
+    (ext:add-package-local-nickname "SYS" "ZACL.SYS" package)))
