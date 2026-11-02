@@ -35,6 +35,8 @@
                (:file "dotcl-specific")
                #+ecl
                (:file "ecl-specific")
+               #+clasp
+               (:file "clasp-specific")
                #-clozure
                (:file "portable-process")
                #+clozure

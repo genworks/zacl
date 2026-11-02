@@ -2,8 +2,8 @@
 
 (defpackage #:zacl-tests
   (:use #:cl #:fiveam)
-  ;; ECL: Allegro's MP is ECL's own package; zacl's is ZACL.MP there
-  #+ecl
+  ;; ECL and Clasp: Allegro's MP is their own package; zacl's is ZACL.MP
+  #+(or ecl clasp)
   (:local-nicknames (#:mp #:zacl.mp))
   (:import-from #:usocket
                 #:socket-listen

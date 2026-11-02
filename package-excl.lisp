@@ -50,7 +50,9 @@ longer anonymous, but has a meaningful name name."
   #+dotcl
   (dotcl:gc)
   #+ecl
-  (ext:gc t))
+  (ext:gc t)
+  #+clasp
+  (gctools:garbage-collect))
 
 (defun excl:match-re (pattern string &key (return :string) case-fold)
   (multiple-value-bind (start end regs-starts regs-ends)
@@ -166,11 +168,11 @@ as on Allegro CL."
 ;; has no atomic list push or pop, so the lock behind
 ;; mp:without-scheduling (package-mp.lisp) stands in.
 (defmacro excl:pop-atomic (place)
-  #+(or ccl egcl dotcl ecl) `(mp:without-scheduling (pop ,place))
+  #+(or ccl egcl dotcl ecl clasp) `(mp:without-scheduling (pop ,place))
   #+sbcl `(sb-ext:atomic-pop ,place))
 
 (defmacro excl:push-atomic (value place)
-  #+(or ccl egcl dotcl ecl) `(mp:without-scheduling (push ,value ,place))
+  #+(or ccl egcl dotcl ecl clasp) `(mp:without-scheduling (push ,value ,place))
   #+sbcl `(sb-ext:atomic-push ,value ,place))
 
 ;;; Misc
@@ -603,8 +605,8 @@ START, no further than END.  The index just past what was copied."
   nil)
 
 ;; ECL's printer asks the line length too (GRAY:STREAM-LINE-LENGTH), and
-;; the same request on ECL died the same way.
-#+ecl
+;; the same request on ECL died the same way; Clasp's printer is ECL's.
+#+(or ecl clasp)
 (defmethod gray:stream-line-length ((stream zacl-simple-stream))
   nil)
 

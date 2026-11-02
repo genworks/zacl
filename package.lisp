@@ -11,7 +11,7 @@
                 ;; XXX Private package
                 #:without-interrupts
                 #:fd-stream-fd)
-  #+(or sbcl egcl dotcl ecl)
+  #+(or sbcl egcl dotcl ecl clasp)
   (:import-from #:usocket
 		#:get-host-by-name)
 
@@ -319,7 +319,7 @@
   (:shadow #:defpackage)
   (:export #:defpackage))
 
-(defpackage #-ecl #:sys #+ecl #:zacl.sys
+(defpackage #-(or ecl clasp) #:sys #+(or ecl clasp) #:zacl.sys
   (:use)
   (:export #:reap-os-subprocess
            #:with-timeout
@@ -388,9 +388,9 @@ package name.
 (defpackage #:net.html.generator
   (:use))
 
-(defpackage #-ecl #:mp #+ecl #:zacl.mp
+(defpackage #-(or ecl clasp) #:mp #+(or ecl clasp) #:zacl.mp
   (:use)
-  (:import-from #-ecl #:sys #+ecl #:zacl.sys
+  (:import-from #-(or ecl clasp) #:sys #+(or ecl clasp) #:zacl.sys
                 #:*current-process*
                 #:with-timeout)
   (:export #:with-timeout
@@ -423,7 +423,7 @@ package name.
            #:process-thread
            #:*current-process*))
 
-(defpackage #-ecl #:si #+ecl #:zacl.si
+(defpackage #-(or ecl clasp) #:si #+(or ecl clasp) #:zacl.si
   (:use)
   (:export #:without-scheduling
            #:global-symbol-value))
@@ -444,7 +444,8 @@ package name.
 (defpackage #:acl-socket (:use))
 
 ;;; ECL's own MP, SI and SYS packages are the names Allegro code uses,
-;;; so on ECL zacl's are ZACL.MP, ZACL.SI and ZACL.SYS (above), and the
+;;; as are Clasp's (its SI and SYS are CORE), so on ECL and Clasp
+;;; zacl's are ZACL.MP, ZACL.SI and ZACL.SYS (above), and the
 ;;; packages that read Allegro code see them under the Allegro names as
 ;;; package-local nicknames: zacl itself and USER here, and every package
 ;;; AllegroServe defines through user:defpackage (defpackage-hack.lisp).
@@ -452,7 +453,7 @@ package name.
 ;;; sys::*user-warned-about-deflate*, which otherwise lands in the
 ;;; implementation's own system package.  Added after the packages
 ;;; exist, which ECL's defpackage insists on.
-#+ecl
+#+(or ecl clasp)
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (dolist (package '("ZACL" "USER"))
     (ext:add-package-local-nickname "MP" "ZACL.MP" package)
