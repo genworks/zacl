@@ -17,8 +17,14 @@ takes no IPv4 connections (2026-10-27: 127.0.0.1 refused, ::1 and
 localhost served), so a server started with no :host would be
 unreachable over IPv4 there.")
 
+(defconstant +ipv6-low-mark+ (ash 1 128)
+  "Set above the 128 address bits of an IPv6 address whose value is under
+2^32 (::1, ::), which would otherwise read as an IPv4 address (::1 as
+0.0.0.1).  The text and octet forms ignore it.")
+
 (defun ip-address-integer (ip-address)
-  "An octet vector of 4 (IPv4) or 16 (IPv6) as one integer."
+  "An octet vector of 4 (IPv4) or 16 (IPv6) as one integer.  A 16-octet
+address under 2^32 carries +ipv6-low-mark+, so it stays IPv6."
   ;; Any vector, not only a simple one: usocket's CCL backend reports the
   ;; IPv4 peer of a dual-stack listener as a vector displaced into the last
   ;; four octets of the IPv4-mapped IPv6 address, and a SIMPLE-ARRAY check
@@ -28,7 +34,9 @@ unreachable over IPv4 there.")
     (error "An IP address of ~d octets." (length ip-address)))
   (let ((integer 0))
     (loop for byte across ip-address do (setq integer (logior (ash integer 8) byte)))
-    integer))
+    (if (and (= (length ip-address) 16) (<= integer #xFFFFFFFF))
+        (logior integer +ipv6-low-mark+)
+        integer)))
 
 (defun ipv6-integer-p (integer)
   (> integer #xFFFFFFFF))
@@ -40,7 +48,7 @@ reports an IPv4 peer."
 
 (defun integer-ip-address (integer)
   "INTEGER as an octet vector: 4 octets for an IPv4 address, 16 for IPv6."
-  (check-type integer (unsigned-byte 128))
+  (check-type integer (unsigned-byte 129)) ; 128 bits and +ipv6-low-mark+
   (let* ((n (if (ipv6-integer-p integer) 16 4))
          (ip-address (make-array n :element-type '(unsigned-byte 8))))
     (dotimes (i n ip-address)
@@ -323,6 +331,9 @@ takes both families."
               (ldb (byte 8  0) ip-integer))))
 
 (defun socket:dotted-to-ipaddr (dotted &key errorp)
+  (when (string= dotted "::")
+    ;; the IPv6 wildcard, which usocket's parser refuses
+    (return-from socket:dotted-to-ipaddr +ipv6-low-mark+))
   (when (find #\: dotted)
     ;; an IPv6 address in text; ::ffff:a.b.c.d carries an IPv4 address
     ;; in its low 32 bits

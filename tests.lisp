@@ -248,6 +248,35 @@
                       (finish-output s)))))
       (is (equalp buffer expected)))))
 
+(test address-text
+  ;; the text form of an address read back from it, for each family; ::1
+  ;; and :: are IPv6 although their value is under 2^32
+  (dolist (text '("127.0.0.1" "0.0.0.0" "::1" "::" "fd00:6:6::3"
+                  "2001:db8::8a2e:370:7334" "::ffff:10.1.2.3"))
+    (is (string= text (socket:ipaddr-to-dotted (socket:dotted-to-ipaddr text)))
+        "~a came back as ~a" text (socket:ipaddr-to-dotted (socket:dotted-to-ipaddr text))))
+  (is (= 16 (length (zacl::integer-ip-address (socket:dotted-to-ipaddr "::1")))))
+  (is (= 4 (length (zacl::integer-ip-address (socket:dotted-to-ipaddr "127.0.0.1"))))))
+
+(test ipv6-loopback-peer
+  ;; a passive socket on no host listens on the IPv6 wildcard; a client on
+  ;; ::1 is reported as ::1.  Passes without checking where the machine
+  ;; has no IPv6 loopback.
+  (let ((listener (socket:make-socket :connect :passive :local-port 0)))
+    (unwind-protect
+         (let ((client (ignore-errors
+                        (usocket:socket-connect "::1" (socket:local-port listener)))))
+           (if (null client)
+               (pass "no IPv6 loopback here")
+               (unwind-protect
+                    (let ((server-side (socket:accept-connection listener)))
+                      (unwind-protect
+                           (is (string= "::1" (socket:ipaddr-to-dotted
+                                                (socket:remote-host server-side))))
+                        (close server-side)))
+                 (usocket:socket-close client))))
+      (close listener))))
+
 (test implementation-specific
   (is (fboundp 'zacl::stream-unix-fd))
   (is (fboundp 'zacl::fstat-size))
