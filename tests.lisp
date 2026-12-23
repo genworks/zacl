@@ -119,6 +119,34 @@
     (is (equalp "bob" (mp:process-name process)))
     (mp:process-kill process)))
 
+#-(or ccl egcl)
+(test kill-after-finish
+  ;; A process killed when its function has returned and its wrapper is
+  ;; cleaning up, held there by the process list's lock.  KILL's THROW has
+  ;; no CATCH to land in by then; when that error went unhandled, SBCL
+  ;; without a debugger ended here, in the middle of the suite.
+  (flet ((wait-for (predicate)
+           (loop repeat 500
+                 when (funcall predicate) return t
+                 do (sleep 0.01))))
+    (let* ((go? nil) (held? nil) (release? nil)
+           (process (mp:process-run-function "finishes by itself"
+                      (lambda () (wait-for (lambda () go?)))))
+           (holder (bt:make-thread
+                    (lambda ()
+                      (bt:with-lock-held (zacl::*process-list-lock*)
+                        (setf held? t)
+                        (wait-for (lambda () release?)))))))
+      (is-true (wait-for (lambda () held?)))
+      (setf go? t)
+      (is-true (wait-for (lambda () (eql :finished (zacl::state process)))))
+      (let ((killer (bt:make-thread (lambda () (mp:process-kill process)))))
+        (sleep 0.25)
+        (setf release? t)
+        (bt:join-thread killer)
+        (bt:join-thread holder))
+      (is-true (wait-for (lambda () (not (bt:thread-alive-p (zacl::thread process)))))))))
+
 (test uri-manipulation
   (let ((uri (net.uri:parse-uri "/"))
         (query "foo=bar")

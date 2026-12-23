@@ -144,10 +144,17 @@
     ;; A process that was never preset has a thread that has not run
     ;; yet, and ECL refuses to interrupt an inactive one (its
     ;; thread-alive-p says alive all the same): wake it as on EGCL.
+    ;; The interruption can also land when the process has just left the
+    ;; CATCH in its wrapper, finished on its own and cleaning up.  There
+    ;; is no tag to throw to then, and nothing left to kill: the THROW's
+    ;; control-error must not go unhandled, which on SBCL without a
+    ;; debugger ends the whole Lisp.
     #-egcl
     (when (thread-alive-p (thread process))
       (handler-case (interrupt-thread (thread process)
-                                      (lambda () (throw 'killed nil)))
+                                      (lambda ()
+                                        (handler-case (throw 'killed nil)
+                                          (control-error () nil))))
         (error () (condition-notify (reasons-condition-variable process)))))
     #+egcl
     (condition-notify (reasons-condition-variable process)))
